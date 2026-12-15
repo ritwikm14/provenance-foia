@@ -42,6 +42,14 @@ def test_single_digit_change_in_long_quote_shows_the_true_source_number():
         assert "within 20 days" in m.source_text and "21" not in m.source_text
 
 
+def test_span_never_starts_with_stray_punctuation():
+    passage = (
+        "Fees are listed above. Requests for a waiver of fees should be made at first submission."
+    )
+    m = verify_quote(". Requests for a waiver of fees should be made", passage)
+    assert m.found and m.source_text.startswith("Requests for a waiver")
+
+
 def test_changed_number_is_rejected():
     m = verify_quote("shall determine within 30 working days (excepting weekends)", PASSAGE)
     assert not m.found

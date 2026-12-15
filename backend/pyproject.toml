@@ -17,6 +17,10 @@ dependencies = [
     "faiss-cpu>=1.9",
     "rapidfuzz>=3.10",
     "networkx>=3.3",
+    "langgraph>=0.4",
+    "langgraph-checkpoint-sqlite>=2.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
 ]
 
 [dependency-groups]
@@ -38,6 +42,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["eval/baseline_v1"]  # frozen copy of v1, kept unmodified as the baseline
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

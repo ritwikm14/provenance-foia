@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     weak_min: float = 0.4
     contradiction_max: float = 0.5
     # Reranker logit for (need, claim); only blatantly off-topic claims fall below this.
-    relevance_min: float = -5.0
+    relevance_min: float = -8.0
     chunk_target_words: int = 220
     chunk_overlap_words: int = 40
 

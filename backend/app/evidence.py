@@ -63,6 +63,11 @@ def verify_quote(
         status, score, lo, hi = "near", aln.score, aln.dest_start, aln.dest_end
 
     start, end = offsets[lo], offsets[hi - 1] + 1
+    # Fuzzy alignment can land on a neighbouring punctuation mark; never show it as quoted text.
+    while start < end and passage[start] in _EDGE:
+        start += 1
+    while end > start and passage[end - 1] in " \"'”,;:":
+        end -= 1
     return QuoteMatch(
         status=status, score=score, source_text=passage[start:end], start=start, end=end
     )
@@ -89,7 +94,7 @@ Write the quote field before the claim field."""
 def passage_label(p: RetrievedPassage) -> str:
     c = p.chunk
     pages = f", p. {c.page_start}" if c.page_start else ""
-    section = f", {c.section}" if c.section else ""
+    section = f", {c.section.rstrip('.')}" if c.section else ""
     return f"{c.citation or c.title}{section}{pages}"
 
 
