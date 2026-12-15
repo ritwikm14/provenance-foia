@@ -1,6 +1,8 @@
-# Grounded FOIA Agent
+# Provenance
 
-A FOIA review agent that ties every sentence to a verified source quote, proposes exemption-cited
+**A grounded FOIA review agent.**
+
+Provenance is a FOIA review agent that ties every sentence to a verified source quote, proposes exemption-cited
 redactions, asks for clarification when the evidence is thin, and measures all of it against its own
 v1 baseline.
 
