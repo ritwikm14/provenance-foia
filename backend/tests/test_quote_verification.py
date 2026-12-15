@@ -1,0 +1,56 @@
+from app.evidence import verify_quote
+
+PASSAGE = (
+    "Each agency, upon any request for records, shall determine within 20 days "
+    "(excepting Saturdays, Sundays, and legal public holidays) after the receipt of any such "
+    "request whether to comply with such request and shall immediately notify the person."
+)
+
+
+def test_exact_quote_returns_source_span():
+    m = verify_quote("shall determine within 20 days", PASSAGE)
+    assert m.status == "exact"
+    assert PASSAGE[m.start : m.end] == m.source_text == "shall determine within 20 days"
+
+
+def test_whitespace_case_and_curly_quotes_still_exact():
+    passage = "The agency’s  decision\nis final in all cases."
+    m = verify_quote("The agency's decision is final", passage)
+    assert m.status == "exact"
+    assert m.source_text == "The agency’s  decision\nis final"
+
+
+def test_surrounding_quote_marks_and_ellipsis_are_ignored():
+    m = verify_quote('"whether to comply with such request..."', PASSAGE)
+    assert m.found and m.source_text == "whether to comply with such request"
+
+
+def test_one_typo_is_near_match_and_shows_the_source_text():
+    m = verify_quote("after the reciept of any such request whether to comply", PASSAGE)
+    assert m.status == "near"
+    assert m.source_text == "after the receipt of any such request whether to comply"
+
+
+def test_single_digit_change_in_long_quote_shows_the_true_source_number():
+    # A near match may pass, but the source's own text is what gets shown and checked for
+    # support, so a misquoted number can never reach the draft.
+    m = verify_quote(
+        "shall determine within 21 days (excepting Saturdays, Sundays, and legal public holidays)",
+        PASSAGE,
+    )
+    if m.found:
+        assert "within 20 days" in m.source_text and "21" not in m.source_text
+
+
+def test_changed_number_is_rejected():
+    m = verify_quote("shall determine within 30 working days (excepting weekends)", PASSAGE)
+    assert not m.found
+
+
+def test_fabricated_quote_is_rejected():
+    m = verify_quote("agencies must always release all records without exception", PASSAGE)
+    assert m.status == "not_found"
+
+
+def test_quotes_too_short_to_be_meaningful_are_rejected():
+    assert verify_quote("the agency", PASSAGE).status == "too_short"

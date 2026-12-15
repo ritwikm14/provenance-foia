@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 
 class Chunk(BaseModel):
@@ -24,3 +26,51 @@ class RetrievedPassage(BaseModel):
     bm25_rank: int | None = None
     dense_rank: int | None = None
     rerank_score: float | None = None
+
+
+class InformationNeed(BaseModel):
+    id: str = Field(description='Short id such as "N1".')
+    question: str = Field(description="One specific question the response must answer.")
+
+
+class ProposedClaim(BaseModel):
+    """What the LLM proposes; nothing here is trusted until verified."""
+
+    need_id: str
+    passage_id: str
+    quote: str = Field(description="Contiguous text copied exactly from the passage.")
+    claim: str = Field(description="One sentence stating only what the quote says.")
+
+
+class ClaimProposals(BaseModel):
+    claims: list[ProposedClaim] = Field(max_length=12)
+
+
+class QuoteMatch(BaseModel):
+    status: Literal["exact", "near", "not_found", "too_short"]
+    score: float
+    source_text: str | None = None
+    start: int | None = None
+    end: int | None = None
+
+    @property
+    def found(self) -> bool:
+        return self.status in ("exact", "near")
+
+
+ClaimStatus = Literal["supported", "weak", "rejected"]
+
+
+class VerifiedClaim(BaseModel):
+    id: str
+    need_id: str
+    claim: str
+    status: ClaimStatus
+    reason: str
+    chunk_id: str | None = None
+    source: str | None = None
+    quote: str | None = Field(None, description="Text taken from the source, not from the model.")
+    quote_match: Literal["exact", "near", "not_found", "too_short"] | None = None
+    entailment: float | None = None
+    contradiction: float | None = None
+    relevance: float | None = None

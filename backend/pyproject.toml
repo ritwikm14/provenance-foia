@@ -15,6 +15,8 @@ dependencies = [
     "PyStemmer>=2.2",
     "sentence-transformers>=3.3",
     "faiss-cpu>=1.9",
+    "rapidfuzz>=3.10",
+    "networkx>=3.3",
 ]
 
 [dependency-groups]

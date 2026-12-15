@@ -11,8 +11,22 @@ class Settings(BaseSettings):
     data_dir: Path = BACKEND_DIR / "data"
     embed_model: str = "BAAI/bge-small-en-v1.5"
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    nli_model: str = "cross-encoder/nli-deberta-v3-base"
+    # Support thresholds (entailment probability); to be calibrated on the dev set in Phase 3.
+    support_min: float = 0.8
+    weak_min: float = 0.4
+    contradiction_max: float = 0.5
+    # Reranker logit for (need, claim); only blatantly off-topic claims fall below this.
+    relevance_min: float = -5.0
     chunk_target_words: int = 220
     chunk_overlap_words: int = 40
+
+    ollama_url: str = "http://localhost:11434"
+    llm_model: str = "qwen3.5:9b"
+    llm_think: bool = False
+    llm_num_ctx: int = 8192
+    llm_seed: int = 42
+    llm_timeout_s: float = 300.0
 
     @property
     def raw_dir(self) -> Path:
