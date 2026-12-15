@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Environment
+.env
+
+# Generated data (rebuilt by scripts)
+backend/data/raw/
+backend/data/index/
+backend/data/*.sqlite
+backend/eval/reports/
+
+# Node
+node_modules/
+.next/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
