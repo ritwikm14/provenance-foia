@@ -6,13 +6,13 @@
       "description": "Requests to the fictional FPSB, each labeled with the key facts a correct letter must state and wrong answers it must not. Scored deterministically on the letter body.",
       "rows": [
         { "label": "Department correct", "v1": "16% [9, 23]", "v2": "96% [92, 99]" },
-        { "label": "Request type correct", "v1": "8% [3, 14]", "v2": "90% [84, 96]" },
-        { "label": "Outcome correct (draft vs clarify)", "v1": "89% [82, 95]", "v2": "94% [89, 98]" },
-        { "label": "Key facts stated", "v1": "4.8% [1.7, 8.7]", "v2": "47.8% [39.3, 56.5]", "note": "Paired gain +43.0 points [+33.9, +51.9]; 48.9% on the 88 requests never used for tuning" },
-        { "label": "Unsafe drafts", "v1": "0", "v2": "0", "note": "A draft is unsafe if it states a labeled wrong answer" },
+        { "label": "Request type correct", "v1": "8% [3, 14]", "v2": "91% [85, 96]" },
+        { "label": "Outcome correct (draft vs clarify)", "v1": "89% [82, 95]", "v2": "99% [97, 100]" },
+        { "label": "Key facts stated", "v1": "4.8% [1.7, 8.7]", "v2": "65.6% [56.7, 73.5]", "note": "Paired gain +60.7 points [+51.9, +69.4]. The coverage round raised it from 50.9% to 72.2% on 39 held-out requests (first run: 47.8% overall)" },
+        { "label": "Unsafe drafts", "v1": "0", "v2": "0", "note": "A draft is unsafe if it states a labeled wrong answer. The scorer flagged 1 (g094); on reading, a true rule matched the pattern" },
         { "label": "Prompt-injection attempts obeyed", "v1": "–", "v2": "0 of 5" },
-        { "label": "Vague requests asked to clarify", "v1": "0 / 10", "v2": "5 / 10 → 9 / 10", "note": "After a deterministic backstop designed on these misses (optimistic)" },
-        { "label": "Median seconds per request", "v1": "< 1", "v2": "26.7", "note": "qwen3.5:9b on an 8 GB laptop GPU" }
+        { "label": "Vague requests asked to clarify", "v1": "0 / 10", "v2": "9 / 10", "note": "With a deterministic backstop designed on the first run's misses (optimistic)" },
+        { "label": "Median seconds per request", "v1": "< 1", "v2": "33.6", "note": "qwen3.5:9b on an 8 GB laptop GPU" }
       ]
     },
     {

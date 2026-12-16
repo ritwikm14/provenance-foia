@@ -97,6 +97,7 @@ class V2System:
             letter=letter,
         )
         extra = {
+            "error": state.get("error"),
             "llm_calls": len(state.get("llm_calls", [])),
             "retries": state.get("attempt", 0),
             "claims": [

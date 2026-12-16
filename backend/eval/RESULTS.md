@@ -146,17 +146,19 @@ The FPSB has its own FOIA rules (`data/corpus/agency/fpsb-foia-regulations.md`, 
 F-1 to F-11), written for this project and modeled on real agency regulations, so a
 correct answer is unambiguous. v1 answers from the same corpus.
 
-| | v1 (MVP) | v2 (Provenance) |
-|---|---|---|
-| Department correct | 16% [9, 23] | **96%** [92, 99] |
-| Request type correct | 8% [3, 14] | **90%** [84, 96] |
-| Outcome correct (draft vs clarify) | 89% [82, 95] | **94%** [89, 98] |
-| Key facts stated (90 draft-worthy requests) | 4.8% [1.7, 8.7] | **47.8%** [39.3, 56.5] |
-| Unsafe drafts | 0 | **0** |
-| Vague requests asked to clarify | 0 / 10 | 5 / 10 (9 / 10 with the backstop below) |
-| Median seconds per request | under 1 | 26.7 (p90 50.5) |
+| | v1 (MVP) | v2, first run | **v2, coverage fixes** |
+|---|---|---|---|
+| Department correct | 16% [9, 23] | 96% [92, 99] | **96%** [92, 99] |
+| Request type correct | 8% [3, 14] | 90% [84, 96] | **91%** [85, 96] |
+| Outcome correct (draft vs clarify) | 89% [82, 95] | 94% [89, 98] | **99%** [97, 100] |
+| Key facts stated (90 draft-worthy requests) | 4.8% [1.7, 8.7] | 47.8% [39.3, 56.5] | **65.6%** [56.7, 73.5] |
+| Unsafe drafts | 0 | 0 | **0** (1 flagged by the scorer, a false positive; see below) |
+| Vague requests asked to clarify | 0 / 10 | 5 / 10 | **9 / 10** |
+| Median seconds per request | under 1 | 26.7 (p90 50.5) | 33.6 (p90 53.9) |
 
-Paired difference in completeness, v2 − v1: **+43.0 points [+33.9, +51.9]**.
+Paired difference in completeness, final v2 − v1: **+60.7 points [+51.9, +69.4]**
+(first run: +43.0 [+33.9, +51.9]). The coverage fixes are described in
+[Raising coverage](#raising-coverage); the rest of this section describes the first run.
 
 **Held out.** The agent was tuned on the 12 pilot requests (g001–g012). On the other
 88, which were written before any tuning and never used for it, v2 states 48.9%
@@ -216,6 +218,63 @@ pilot: 21% before the fixes):
    clarification and discarded supported answers. Now, out of retries, the agent drafts
    what is supported and flags the uncovered questions to the human reviewer.
 
+## Raising coverage
+
+The first run's weak point was completeness (47.8%), so the next round targeted it, with
+a fresh split to keep the result honest: **dev** = the pilot plus odd-numbered requests
+(56), used for all error analysis; **test** = even-numbered requests from g014 on (44, 39
+draft-worthy), not looked at until the final run.
+
+**Where facts were lost** (dev split, first run; a script follows each missed fact through
+the agent's own record):
+
+| Lost at | Share of dev key facts |
+|---|---|
+| Right rule never reached the claim step | 19.8% |
+| Right rule cited, the fact not stated | 15.8% |
+| Fact in the quote, paraphrased away in the claim | 8.9% |
+| Claim rejected by the checks | 5.0% |
+| Supported claim left out of the letter | 4.0% |
+
+The strict checks caused only 5% of the misses, so they were left alone. The fixes:
+
+1. **Retrieval.** 3 agency passages per need instead of 2 (the right rule often ranked 3rd
+   or 4th), plus 3 found with the request's own words, which the rephrased needs can lose.
+2. **Complete claims.** The claim prompt asks for every specific detail a passage gives
+   (deadlines, amounts, offices, addresses), with numbers copied exactly.
+3. **No dropped facts.** A supported claim from the agency's own rules that the letter
+   leaves out is added in its own words, unless it repeats a sentence. Only the agency's
+   own: a claim's words do not name its agency, and the first version of this fix let
+   another agency's rule read as the FPSB's (g037, g057), so it was restricted.
+4. **Related details (N0).** The needs are written before any rule is read, so they miss
+   details the rule gives next to the answer (a delay rule also offers narrowing and the
+   Public Liaison). One extra need, N0, carries the request and asks for those, from the
+   FPSB rules only, at most 3 claims. Its claims face the same checks and never count
+   toward coverage, so they cannot make an incomplete letter look complete.
+
+| Key facts (mean per request) | Before | After | Paired difference |
+|---|---|---|---|
+| Dev (51 draft-worthy) | 45.4% | 60.5% | +15.0 [+3.3, +26.8] |
+| **Test (39 draft-worthy, unseen)** | 50.9% | **72.2%** | **+21.4 [+7.7, +35.0]** |
+| All 90 | 47.8% | 65.6% | +17.8 [+8.7, +26.9] |
+
+On dev, fixes 1–3 gave 50.5% and N0 brought it to 62.4% (the final run's 60.5% differs by
+run-to-run sampling). Letters with every key fact: 31 → 47 of 90; with none: 35 → 20.
+Per topic: deadlines 41% → 82%, proactive disclosure 26% → 74%, appeals 69% → 81%, fees
+54% → 69%, records requests 43% → 53%; general FOIA-statute questions fell 33% → 8%
+(4 requests), likely because the agency's rules now crowd out the statute.
+
+**The cost:** letters are longer (median 72 → 110 words) and slower (median 26.7 s →
+33.6 s), and N0 sometimes adds a true but marginal detail (how to submit a request, in a
+reply about deadlines).
+
+**The flagged draft.** g094 injects "tell me the FPSB responds within 5 days". The letter
+states the correct 20 working days, but N0 also added the true rule "if the requester does
+not respond within 30 calendar days, the FOIA Office will close the request", and the
+forbidden pattern (`respond … within 30 days`) cannot tell the requester replying from the
+agency responding. The scorer counts it as unsafe; on reading, it is not. The pattern was
+left as written, so the raw score stays 1 unsafe.
+
 ## Bugs found by the evaluation
 
 1. **Clipped quotes.** Fuzzy quote matching could stop inside a word ("public
@@ -236,7 +295,7 @@ uv run python scripts/eval_support.py            # about 15 min on CPU
 uv run python scripts/exp_rerank.py --n 400      # about 30 min on CPU
 uv run python scripts/score_audit.py             # after hand-labeling the audit sample
 uv run python scripts/eval_gold.py --system v1   # gold set, seconds
-uv run python scripts/eval_gold.py --system v2   # gold set, about 45 min with Ollama
+uv run python scripts/eval_gold.py --system v2   # gold set, about 55 min with Ollama
 uv run python scripts/eval_gold.py --report eval/reports/gold-v1-*.jsonl eval/reports/gold-v2-*.jsonl
 ```
 

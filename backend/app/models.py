@@ -45,7 +45,7 @@ class ProposedClaim(BaseModel):
 
 
 class ClaimProposals(BaseModel):
-    claims: list[ProposedClaim] = Field(max_length=12)
+    claims: list[ProposedClaim] = Field(max_length=16)
 
 
 class QuoteMatch(BaseModel):

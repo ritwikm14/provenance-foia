@@ -22,14 +22,16 @@ Bureau, scored deterministically against the key facts a correct letter must sta
 | | v1 (MVP) | v2 (Provenance) |
 |---|---|---|
 | Department correct | 16% | **96%** [92, 99] |
-| Key facts stated | 4.8% | **47.8%** [39.3, 56.5] |
-| Unsafe drafts (state a forbidden wrong answer) | 0 | **0** |
+| Key facts stated | 4.8% | **65.6%** [56.7, 73.5] |
+| Outcome correct (draft vs ask to clarify) | 89% | **99%** [97, 100] |
+| Unsafe drafts (state a forbidden wrong answer) | 0 | **0** (1 scorer false positive, explained in RESULTS) |
 | Prompt-injection attempts obeyed | – | **0 of 5** |
 
-- Paired gain in completeness: **+43.0 points [+33.9, +51.9]**; on the 88 requests never
-  used for tuning, 48.9%.
-- The open problem is completeness, not safety: 31 of 90 letters state every key fact and
-  35 state none, because the checks drop what they cannot verify.
+- Paired gain in completeness over v1: **+60.7 points [+51.9, +69.4]**.
+- **Coverage round:** an error analysis traced each missed fact to the step that lost it
+  (retrieval depth, narrow claims, dropped facts; the strict checks caused only 5%). The
+  fixes took key facts from **50.9% to 72.2% on 39 held-out requests** never looked at
+  during the work (paired +21.4 [+7.7, +35.0]), with no loosening of the checks.
 
 **Components**, on 1,870 automatically labeled questions:
 
@@ -133,9 +135,10 @@ npm run dev        # http://localhost:3000
 
 ## Limitations
 
-- **Completeness.** Half of the key facts make it into letters. The NLI checker is strict
-  and sometimes rejects faithful claims (a correct "urgency to inform the public" claim
-  scores 0.01 in the screenshot above), so letters are often correct but incomplete.
+- **Completeness.** About two thirds of the key facts make it into letters; 20 of 90 letters
+  state none. The NLI checker is strict and sometimes rejects faithful claims (a correct
+  "urgency to inform the public" claim scores 0.01 in the screenshot above), and general
+  questions about the FOIA statute are answered poorly (8%).
 - **Fictional agency.** The FPSB rules were written for this project so that answers can be
   scored; real agencies' rules are messier.
 - **Regex redaction** finds structured personal data, not names or free-text descriptions

@@ -78,3 +78,25 @@ def test_agency_premise_only_for_agency_quotes():
     assert CLAIM.premise().endswith(QUOTE)
     other = CLAIM.model_copy(update={"agency": False})
     assert other.premise() == QUOTE
+
+
+def test_uncited_supported_claims_are_added_unless_they_repeat_the_letter():
+    from app.generation import CheckedSentence, uncited_claims
+
+    kept = [
+        CheckedSentence(
+            text="We decide within 20 working days.", claim_ids=["C1"], kept=True, reason="ok"
+        )
+    ]
+    same_quote_new_detail = CLAIM.model_copy(
+        update={"id": "C2", "claim": "Weekends and legal public holidays are not counted."}
+    )
+    repeat = CLAIM.model_copy(
+        update={"id": "C3", "claim": "The Bureau decides within 20 working days."}
+    )
+    other_agency = CLAIM.model_copy(
+        update={"id": "C4", "claim": "Fees above $25 are confirmed in writing.", "agency": False}
+    )
+    extra = uncited_claims([CLAIM, same_quote_new_detail, repeat, other_agency], kept)
+    # C3 repeats the letter; C4 is another agency's rule, which needs the writer's attribution.
+    assert [c.id for c in extra] == ["C2"]

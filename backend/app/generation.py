@@ -1,6 +1,7 @@
 """Drafts are built only from supported claims and every sentence is re-verified by code."""
 
 from pydantic import BaseModel, Field
+from rapidfuzz import fuzz
 
 from app.config import settings
 from app.guards import guard_failure, rule_numbers, strip_rule_refs
@@ -131,6 +132,39 @@ def _letter(analysis: RequestAnalysis, body_lines: list[str], claims: list[Verif
     )
 
 
+DUPLICATE_SIMILARITY = 80  # rapidfuzz token_set_ratio at which a claim repeats a sentence
+
+
+def uncited_claims(
+    supported: list[VerifiedClaim], kept: list[CheckedSentence]
+) -> list[VerifiedClaim]:
+    """The agency's own supported claims that no kept sentence states, minus near-duplicates.
+
+    The letter writer sometimes leaves a verified fact out, or writes a sentence for it that the
+    sentence check then drops (gold dev split: 4% of missed facts). Such a claim is already
+    verified, so it is added in its own words. A claim whose wording repeats something the letter
+    already says is skipped, so the letter does not say the same thing twice.
+    """
+    cited = {i for s in kept for i in s.claim_ids}
+    said = [s.text for s in kept]
+    extra: list[VerifiedClaim] = []
+    for c in supported:
+        if c.id in cited:
+            continue
+        # A claim's own words do not name its agency; only the letter writer attributes ("Under
+        # EPA's regulations, ..."). Added verbatim, another agency's rule would read as the
+        # FPSB's own (gold dev split, g037/g057), so only the agency's own claims are added.
+        if not c.agency:
+            continue
+        # Two claims can share a quote yet state different details ("duplication fees only",
+        # "the first 100 pages are free"), so only the wording decides what is a repeat.
+        if any(fuzz.token_set_ratio(c.claim, text) >= DUPLICATE_SIMILARITY for text in said):
+            continue
+        extra.append(c)
+        said.append(c.claim)
+    return extra
+
+
 def write_draft(
     llm: LLMClient,
     request: str,
@@ -148,6 +182,7 @@ def write_draft(
         lines = [f"{c.claim} [{c.id}]" for c in supported]
     else:
         lines = [f"{s.text} " + "".join(f"[{i}]" for i in s.claim_ids) for s in kept]
+        lines += [f"{c.claim} [{c.id}]" for c in uncited_claims(supported, kept)]
     return Draft(
         letter=_letter(analysis, lines, supported), sentences=checked, used_fallback=fallback
     ), call
