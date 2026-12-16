@@ -18,7 +18,13 @@ TEXTS = {
 def retriever(tmp_path_factory) -> HybridRetriever:
     index_dir: Path = tmp_path_factory.mktemp("index")
     chunks = [
-        Chunk(chunk_id=f"{k}#0000", doc_id=k, title=k, collection="guidance", text=t)
+        Chunk(
+            chunk_id=f"{k}#0000",
+            doc_id=k,
+            title=k,
+            collection="agency" if k == "appeals" else "guidance",
+            text=t,
+        )
         for k, t in TEXTS.items()
     ]
     build_index(chunks, index_dir, settings.embed_model, {"test": True})
@@ -62,6 +68,13 @@ def test_reranker_sees_the_title_not_just_the_text(retriever):
     assert spy.seen and all(
         text.startswith(("fees\n", "privacy\n", "deadline\n", "appeals\n")) for text in spy.seen
     )
+
+
+def test_collection_filter_keeps_only_that_collection(retriever):
+    # Even when another collection's chunk matches the query far better.
+    hits = retriever.search("twenty working days to comply", k=4, collections={"agency"})
+    assert [h.chunk.doc_id for h in hits] == ["appeals"]
+    assert retriever.search("twenty working days to comply", k=1)[0].chunk.doc_id == "deadline"
 
 
 def test_requires_at_least_one_retriever(retriever):

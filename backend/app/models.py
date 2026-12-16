@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.config import settings
+
 
 class Chunk(BaseModel):
     chunk_id: str
@@ -74,3 +76,14 @@ class VerifiedClaim(BaseModel):
     entailment: float | None = None
     contradiction: float | None = None
     relevance: float | None = None
+    agency: bool = Field(False, description="The quote comes from the agency's own rules.")
+
+    def premise(self) -> str:
+        """The quote as the NLI model should read it.
+
+        Agency rules say "the Bureau"; without being told who that is, the NLI model rejects
+        a faithful claim that names the agency (e = 0.001; with this prefix 0.997).
+        """
+        if not self.quote or not self.agency:
+            return self.quote or ""
+        return f"{settings.agency_name} ({settings.agency_short}) rules: {self.quote}"

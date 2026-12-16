@@ -19,10 +19,18 @@ from app.llm import LLMClient, LLMError, OllamaClient
 from app.models import InformationNeed, RetrievedPassage, VerifiedClaim
 from app.retrieval import HybridRetriever
 from app.support import RelevanceChecker, SupportChecker
-from app.understanding import RequestAnalysis, RequestType, analyze_request, routing_check
+from app.understanding import (
+    VAGUE_DETAIL,
+    RequestAnalysis,
+    RequestType,
+    analyze_request,
+    looks_vague,
+    routing_check,
+)
 
 MAX_RETRIES = 2
 PASSAGES_PER_QUERY = 4
+AGENCY_PASSAGES_PER_QUERY = 2
 MAX_PASSAGES_PER_NEED = 6
 MAX_PASSAGES_PER_PROMPT = 10
 
@@ -57,6 +65,7 @@ class AgentState(TypedDict, total=False):
     attempt: int
     decision: str
     decision_reason: str
+    uncovered_needs: list[str]
     draft: dict | None
     clarification: str | None
     error: str | None
@@ -108,6 +117,12 @@ def traced(name: str, fn: Callable[[AgentState], dict]) -> Callable[[AgentState]
 def build_graph(res: Resources, db_path: Path | None = None):
     def understand(state: AgentState) -> dict:
         analysis, call = analyze_request(res.llm, state["text"])
+        if (
+            analysis.request_type == RequestType.RECORDS
+            and not analysis.missing_details
+            and looks_vague(state["text"])
+        ):
+            analysis.missing_details = [VAGUE_DETAIL]
         return {
             "analysis": analysis.model_dump(mode="json"),
             "routing_check": routing_check(state["text"], analysis),
@@ -124,20 +139,29 @@ def build_graph(res: Resources, db_path: Path | None = None):
         for need_id in state["targets"]:
             query = state["queries"][need_id][-1]
             seen = {p["chunk"]["chunk_id"] for p in passages.get(need_id, [])}
-            fresh = [
-                p.model_dump()
-                for p in res.retriever.search(query, k=PASSAGES_PER_QUERY)
-                if p.chunk.chunk_id not in seen
-            ]
+            # The agency's own rules first: a letter from the FPSB should rest on FPSB rules,
+            # not on another agency's near-identical regulation (gold pilot, g009/g011/g012).
+            own = res.retriever.search(
+                query, k=AGENCY_PASSAGES_PER_QUERY, collections={settings.agency_collection}
+            )
+            fresh = []
+            for p in own + res.retriever.search(query, k=PASSAGES_PER_QUERY):
+                if p.chunk.chunk_id not in seen:
+                    seen.add(p.chunk.chunk_id)
+                    fresh.append(p.model_dump())
             passages[need_id] = (fresh + passages.get(need_id, []))[:MAX_PASSAGES_PER_NEED]
         return {"passages": passages, "note": {"targets": state["targets"]}}
 
     def evidence(state: AgentState) -> dict:
         needs = [n for n in _needs(state) if n.id in state["targets"]]
+        # Round-robin over needs so a later need is not crowded out by an earlier one's passages.
         pool: dict[str, RetrievedPassage] = {}
-        for n in needs:
-            for p in state["passages"].get(n.id, []):
-                pool.setdefault(p["chunk"]["chunk_id"], RetrievedPassage.model_validate(p))
+        lists = [state["passages"].get(n.id, []) for n in needs]
+        for rank in range(max(map(len, lists), default=0)):
+            for lst in lists:
+                if rank < len(lst):
+                    p = lst[rank]
+                    pool.setdefault(p["chunk"]["chunk_id"], RetrievedPassage.model_validate(p))
         passages = list(pool.values())[:MAX_PASSAGES_PER_PROMPT]
         proposals, call = propose_claims(res.llm, needs, passages)
         claims = verify_claims(proposals, needs, passages, res.support, res.relevance)
@@ -174,9 +198,16 @@ def build_graph(res: Resources, db_path: Path | None = None):
         analysis = RequestAnalysis.model_validate(state["analysis"])
         result, call = write_draft(res.llm, state["text"], analysis, _claims(state), res.support)
         kept = sum(s.kept for s in result.sentences)
+        uncovered = uncovered_needs(analysis.needs, _claims(state))
+        reason = (
+            f"partial answer: no supported claim for {', '.join(uncovered)}; reviewer must check"
+            if uncovered
+            else "every information need has a supported claim"
+        )
         return {
             "decision": "draft",
-            "decision_reason": "every information need has a supported claim",
+            "decision_reason": reason,
+            "uncovered_needs": uncovered,
             "draft": result.model_dump(),
             "llm_calls": [call.model_dump()],
             "note": {"sentences_kept": kept, "sentences_total": len(result.sentences)},
@@ -210,7 +241,12 @@ def build_graph(res: Resources, db_path: Path | None = None):
             return END
         if not uncovered_needs(_needs(state), _claims(state)):
             return "draft"
-        return "rewrite" if state["attempt"] < MAX_RETRIES else "clarify"
+        if state["attempt"] < MAX_RETRIES:
+            return "rewrite"
+        # Out of retries: answer what the evidence supports and flag the rest for the human
+        # reviewer, rather than discard supported answers (gold pilot g009). With no supported
+        # claim at all there is nothing to say, so ask the requester instead.
+        return "draft" if any(c.status == "supported" for c in _claims(state)) else "clarify"
 
     def after_rewrite(state: AgentState) -> str:
         return END if state.get("error") else "retrieve"

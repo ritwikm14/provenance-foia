@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     contradiction_max: float = 0.5
     # Reranker logit for (need, claim); only blatantly off-topic claims fall below this.
     relevance_min: float = -8.0
+
+    # The fictional agency this deployment answers for (see data/corpus/agency/).
+    agency_name: str = "Federal Product Safety Bureau"
+    agency_collection: str = "agency"
+    agency_short: str = "FPSB"
     chunk_target_words: int = 220
     chunk_overlap_words: int = 40
 
@@ -39,6 +44,10 @@ class Settings(BaseSettings):
     @property
     def index_dir(self) -> Path:
         return self.data_dir / "index"
+
+    @property
+    def audit_db(self) -> Path:
+        return self.data_dir / "audit.sqlite"
 
 
 settings = Settings()

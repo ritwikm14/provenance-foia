@@ -67,11 +67,22 @@ class HybridRetriever:
         use_bm25: bool = True,
         use_dense: bool = True,
         rerank: bool = True,
+        collections: set[str] | None = None,
     ) -> list[RetrievedPassage]:
+        """collections, if given, limits the search to chunks from those corpus collections."""
         if not (use_bm25 or use_dense):
             raise ValueError("enable at least one of use_bm25 / use_dense")
-        bm25_ranks = self._bm25_ranks(query, candidates) if use_bm25 else []
-        dense_ranks = self._dense_ranks(query, candidates) if use_dense else []
+        # With a filter, rank everything and keep the allowed chunks: the allowed set can be
+        # small (one agency's rules) and would rarely survive a top-50 cut of the whole corpus.
+        n = len(self.chunks) if collections else candidates
+
+        def allowed(ranks: list[int]) -> list[int]:
+            if not collections:
+                return ranks
+            return [i for i in ranks if self.chunks[i].collection in collections][:candidates]
+
+        bm25_ranks = allowed(self._bm25_ranks(query, n)) if use_bm25 else []
+        dense_ranks = allowed(self._dense_ranks(query, n)) if use_dense else []
 
         fused: dict[int, float] = {}
         for ranks in (bm25_ranks, dense_ranks):

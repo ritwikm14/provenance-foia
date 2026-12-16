@@ -87,12 +87,59 @@ def adds_negation(claim: str, quote: str) -> bool:
     return bool(_NEGATION_CLAIM.search(claim)) and not _NEGATION_QUOTE.search(quote)
 
 
-def guard_failure(claim: str, quote: str) -> str | None:
-    """The first guard the claim fails, as a reviewer-readable reason, or None."""
-    extra = unsupported_numbers(claim, quote)
+_DAY_UNIT = re.compile(r"\b(calendar|working|business)\s+days?\b", re.I)
+
+
+def day_units(text: str) -> set[str]:
+    return {"working" if u.lower() == "business" else u.lower() for u in _DAY_UNIT.findall(text)}
+
+
+def changes_day_unit(claim: str, quote: str) -> set[str]:
+    """Day units ("calendar", "working") the claim uses where the quote uses a different one.
+
+    The NLI model accepts "20 calendar days" against "20 working days" (e = 0.96), and the number
+    guard cannot see it because the number matches.
+    """
+    in_quote = day_units(quote)
+    return day_units(claim) - in_quote if in_quote else set()
+
+
+# "Under FPSB Rule F-5(b)," / "(FPSB Rule F-5(b))": the letter's own citation of a rule.
+_RULE_REF = r"(?:FPSB\s+)?Rules?\s+F-(\d+)(?:\([a-z0-9]+\))*"
+_LEADING_REF = re.compile(
+    rf"^(?:Under|Per|Pursuant to|According to|As provided (?:in|by))\s+{_RULE_REF},?\s*", re.I
+)
+_INLINE_REF = re.compile(rf"\s*\(\s*{_RULE_REF}\s*\)|,?\s*(?:under|per)\s+{_RULE_REF}", re.I)
+
+
+def rule_numbers(text: str) -> set[str]:
+    return set(re.findall(r"\bRules?\s+F-(\d+)\b", text, re.I))
+
+
+def strip_rule_refs(text: str) -> str:
+    """Remove the letter's own rule citations so the NLI model judges only the statement.
+
+    "Under FPSB Rule F-5(b), the FPSB decides within 20 working days." scores e = 0.000 against
+    the rule's own text, because the label is not in the quote. Whether the rule number is right
+    is checked separately, against the cited sources.
+    """
+    stripped = _INLINE_REF.sub("", _LEADING_REF.sub("", text.strip()))
+    return stripped[:1].upper() + stripped[1:]
+
+
+def guard_failure(claim: str, quote: str, allowed_numbers_from: str = "") -> str | None:
+    """The first guard the claim fails, as a reviewer-readable reason, or None.
+
+    allowed_numbers_from: text whose numbers the claim may also state (a letter may repeat the
+    request's own tracking number or page count).
+    """
+    extra = unsupported_numbers(claim, quote) - numbers_in(allowed_numbers_from)
     if extra:
         shown = ", ".join(f"{n:g}" for n in sorted(extra))
         return f"claim states a number the quote does not ({shown})"
+    units = changes_day_unit(claim, quote)
+    if units:
+        return f"claim counts {'/'.join(sorted(units))} days where the quote does not"
     if adds_obligation(claim, quote):
         return "claim states an obligation the quote does not"
     if adds_negation(claim, quote):
