@@ -269,7 +269,8 @@ def build_graph(res: Resources, db_path: Path | None = None):
     g.add_edge("draft", END)
     g.add_edge("clarify", END)
 
-    db = db_path or settings.data_dir / "checkpoints.sqlite"
+    db = db_path or settings.checkpoint_db
+    db.parent.mkdir(parents=True, exist_ok=True)
     saver = SqliteSaver(sqlite3.connect(db, check_same_thread=False))
     return g.compile(checkpointer=saver)
 

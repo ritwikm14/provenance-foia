@@ -1,0 +1,28 @@
+# Run the whole app:   docker compose up --build    then open http://localhost:3000
+#
+# The LLM runs in Ollama on the host (it needs the GPU): install Ollama, then
+#   ollama pull qwen3.5:9b
+# The first build takes a while: it installs CPU PyTorch, builds the search index
+# (about 8 minutes) and downloads three small models.
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434
+      STATE_DIR: /app/state  # requests, checkpoints and the audit log persist here
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # needed on Linux; built in on Docker Desktop
+    volumes:
+      - api-state:/app/state
+
+  web:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  api-state:

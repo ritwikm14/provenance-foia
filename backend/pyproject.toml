@@ -14,6 +14,7 @@ dependencies = [
     "bm25s>=0.2",
     "PyStemmer>=2.2",
     "sentence-transformers>=3.3",
+    "torch>=2.5",  # listed directly so [tool.uv.sources] can pin the CPU build
     "faiss-cpu>=1.9",
     "rapidfuzz>=3.10",
     "networkx>=3.3",
@@ -29,6 +30,17 @@ dev = [
     "ruff>=0.8",
     "scikit-learn>=1.10.0",
 ]
+
+# CPU-only PyTorch everywhere: the models here are small cross-encoders and an embedder, and
+# the CUDA build adds several GB of GPU libraries to CI and the Docker image. The LLM runs in
+# Ollama, which has its own GPU support.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

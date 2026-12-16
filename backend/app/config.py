@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR.parent / ".env", extra="ignore")
 
     data_dir: Path = BACKEND_DIR / "data"
+    # Where requests, checkpoints and the audit log are written (default: data_dir).
+    # Docker sets it to a volume so state survives rebuilds without hiding the baked index.
+    state_dir: Path | None = None
     embed_model: str = "BAAI/bge-small-en-v1.5"
     rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     nli_model: str = "cross-encoder/nli-deberta-v3-base"
@@ -47,7 +50,11 @@ class Settings(BaseSettings):
 
     @property
     def audit_db(self) -> Path:
-        return self.data_dir / "audit.sqlite"
+        return (self.state_dir or self.data_dir) / "audit.sqlite"
+
+    @property
+    def checkpoint_db(self) -> Path:
+        return (self.state_dir or self.data_dir) / "checkpoints.sqlite"
 
 
 settings = Settings()

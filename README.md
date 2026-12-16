@@ -1,14 +1,17 @@
 # Provenance
 
+[![CI](https://github.com/ritwikm14/provenance-foia/actions/workflows/ci.yml/badge.svg)](https://github.com/ritwikm14/provenance-foia/actions/workflows/ci.yml)
+
 **A grounded FOIA review agent.**
 
 Provenance is a FOIA review agent that ties every sentence to a verified source quote, proposes exemption-cited
 redactions, asks for clarification when the evidence is thin, and measures all of it against its own
 v1 baseline.
 
-> **Status:** Phases 1–5 of 6 complete: corpus and hybrid retrieval, the grounding core,
-> evaluation, redaction + human review + audit log, and the Next.js review workspace.
-> Phase 6 (packaging and demo) is next. Full results: [`backend/eval/RESULTS.md`](backend/eval/RESULTS.md).
+Everything runs locally: a 9B model in Ollama on an 8 GB laptop GPU, small verification
+models on CPU. Full results: [`backend/eval/RESULTS.md`](backend/eval/RESULTS.md).
+
+![The review workspace: the proposed letter with clickable citations, every claim with its quote and scores (supported and rejected), the sentence the checker removed, and the human review panel](docs/review.png)
 
 ## Results
 
@@ -38,6 +41,8 @@ Bureau, scored deterministically against the key facts a correct letter must sta
   (+10.5 points of passage recall once fixed), quotes clipped mid-word, the model
   upgrading "should" to "must", an NLI model that accepted "20 calendar days" for "20
   working days", and letters citing other agencies' rules as the agency's own.
+
+![Evaluation page](docs/evaluation.png)
 
 ## Design in one line
 
@@ -89,6 +94,20 @@ see `scripts/model_bakeoff.py` and the Phase 2 commit messages.
 
 ## Quick start
 
+### With Docker
+
+Install [Ollama](https://ollama.com) on the host (it uses the GPU) and pull the model, then:
+
+```bash
+ollama pull qwen3.5:9b
+docker compose up --build      # first build is slow: CPU PyTorch, search index, three models
+# open http://localhost:3000
+```
+
+Requests, checkpoints and the audit log persist in the `api-state` volume.
+
+### From source
+
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
@@ -112,14 +131,28 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-## Roadmap
+## Limitations
+
+- **Completeness.** Half of the key facts make it into letters. The NLI checker is strict
+  and sometimes rejects faithful claims (a correct "urgency to inform the public" claim
+  scores 0.01 in the screenshot above), so letters are often correct but incomplete.
+- **Fictional agency.** The FPSB rules were written for this project so that answers can be
+  scored; real agencies' rules are messier.
+- **Regex redaction** finds structured personal data, not names or free-text descriptions
+  of people; the reviewer is the backstop.
+- **One labeler.** The gold set and its patterns were written by the person who built the
+  system, and each number is one run of a sampled model.
+- **Tamper-evident, not tamper-proof.** Someone who can rewrite the whole audit database can
+  rebuild the chain; anchoring the latest hash elsewhere would close that.
+
+## Project phases
 
 1. ✅ Foundation: corpus, chunking, hybrid retrieval + reranker
 2. ✅ Grounding core: claims, quote verification, entailment scoring, decision gate, retry loop
 3. ✅ Evaluation: silver set, v1 baseline, ablations, guards, 100-request gold set
 4. ✅ Redaction + human review + hash-chained audit log
 5. ✅ Frontend: Next.js review workspace
-6. Ship: Docker, CI, demo
+6. ✅ Ship: Docker, CI, results
 
 ## License
 
