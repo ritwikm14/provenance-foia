@@ -7,7 +7,21 @@ redactions, asks for clarification when the evidence is thin, and measures all o
 v1 baseline.
 
 > **Status:** Phases 1–2 of 6 complete: corpus, hybrid retrieval, and the grounding core
-> (verified claims, decision gate, retry loop, verified drafting, API). See the roadmap below.
+> (verified claims, decision gate, retry loop, verified drafting, API). Phase 3 (evaluation)
+> in progress; first results in [`backend/eval/RESULTS.md`](backend/eval/RESULTS.md).
+
+## Results so far
+
+Measured on 1,870 automatically labeled questions (95% confidence intervals in the
+[full results](backend/eval/RESULTS.md)):
+
+- **Retrieval:** the right document is in the top 5 for **91.6%** of questions, against
+  **79.6%** for the original v1 (TF-IDF over whole documents), and v2 points to the passage.
+- **Support check:** deterministic guards next to the NLI model cut accepted broken claims
+  from **5.5% to 3.2%**, and claims with a changed number from **17.8% to 1.2%**.
+- **Bugs the evaluation found and fixed:** a reranker that never saw document titles
+  (+10.5 points of passage recall once fixed), quotes clipped mid-word, and the model
+  upgrading "should" to "must".
 
 ## Design in one line
 
@@ -28,7 +42,8 @@ Currently 38 documents, ~600K words, 3,459 chunks.
 ## Retrieval
 
 BM25 (bm25s) and dense embeddings (`bge-small-en-v1.5` + FAISS), fused with reciprocal rank fusion,
-then reranked by a cross-encoder. Each component can be switched off for ablation studies.
+then reranked by a cross-encoder on the passage's title, section and text. Each component can be
+switched off for ablation studies.
 
 ## How a request is handled
 
@@ -39,7 +54,8 @@ then reranked by a cross-encoder. Each component can be switched off for ablatio
    source (the source's own text is shown, never the model's), an independent NLI model checks
    the quote supports the claim, and a relevance gate rejects off-topic claims.
 4. **Decide (code only)**: every need covered by a supported claim → draft; otherwise rewrite
-   the search for uncovered needs (max 2 retries), then ask for clarification.
+   the search for uncovered needs (max 2 retries), then ask for clarification. Deterministic
+   guards reject claims that state a number, obligation or negation their quote does not.
 5. **Draft**: written only from supported claims; every sentence is re-checked against the
    quotes it cites and dropped if it says more. LLM failures fail closed to "needs review".
 
@@ -68,7 +84,8 @@ uv run uvicorn app.main:app --port 8000
 
 1. ✅ Foundation: corpus, chunking, hybrid retrieval + reranker
 2. ✅ Grounding core: claims, quote verification, entailment scoring, decision gate, retry loop
-3. Evaluation harness: gold + silver test sets, v1 baseline, ablations
+3. 🔄 Evaluation harness: silver test set, v1 baseline, ablations and guards done; hand audit
+   and gold end-to-end set next
 4. Redaction + human review + hash-chained audit log
 5. Frontend: Next.js review workspace with evidence graph
 6. Ship: README results, demo

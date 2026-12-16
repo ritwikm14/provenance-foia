@@ -6,20 +6,14 @@ from pathlib import Path
 import bm25s
 import faiss
 import numpy as np
-import Stemmer
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from app.models import Chunk, RetrievedPassage
+from app.text import tokenize
 
 # bge-*-v1.5 models expect this prefix on queries (not on passages).
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 RRF_K = 60
-
-_stemmer = Stemmer.Stemmer("english")
-
-
-def tokenize(texts: list[str] | str):
-    return bm25s.tokenize(texts, stopwords="en", stemmer=_stemmer, show_progress=False)
 
 
 def build_index(chunks: list[Chunk], index_dir: Path, embed_model: str, manifest: dict) -> None:
@@ -98,7 +92,10 @@ class HybridRetriever:
         ]
 
         if rerank and self.reranker and results:
-            scores = self.reranker.predict([(query, r.chunk.text) for r in results])
+            # Rerank on title | section + text, like search itself: agency regulations are
+            # near-identical and the agency's name is only in the title. Text alone cost
+            # 10.5 points of recall@4 (eval/RESULTS.md, "Reranker").
+            scores = self.reranker.predict([(query, r.chunk.embedding_text()) for r in results])
             for r, s in zip(results, scores, strict=True):
                 r.rerank_score = float(s)
                 r.score = float(s)

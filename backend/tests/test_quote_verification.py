@@ -50,6 +50,35 @@ def test_span_never_starts_with_stray_punctuation():
     assert m.found and m.source_text.startswith("Requests for a waiver")
 
 
+def test_span_is_widened_to_whole_words_at_the_start():
+    m = verify_quote("ach agency, upon any request for records, shall determine", PASSAGE)
+    assert m.found and m.source_text.startswith("Each agency")
+
+
+def test_span_is_widened_to_whole_words_at_the_end_and_drops_closing_quote_mark():
+    # Seen in the silver pilot: the alignment stopped at "appointmen".
+    passage = (
+        "Officials “do not surrender all rights to personal privacy when they accept a public "
+        "appointment.” Courts agree."
+    )
+    m = verify_quote(
+        "do not surrender all rights to personal privacy when they accept a public appointmen",
+        passage,
+    )
+    assert m.found
+    assert m.source_text == (
+        "do not surrender all rights to personal privacy when they accept a public appointment."
+    )
+
+
+def test_brackets_inside_legal_quotes_are_kept():
+    passage = (
+        "The court held that “[d]isclosure under FOIA [will not] make that information public.”"
+    )
+    m = verify_quote("]isclosure under FOIA [will not] make that information public", passage)
+    assert m.found and m.source_text.startswith("[d]isclosure under FOIA")
+
+
 def test_changed_number_is_rejected():
     m = verify_quote("shall determine within 30 working days (excepting weekends)", PASSAGE)
     assert not m.found

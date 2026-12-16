@@ -15,6 +15,7 @@ backend/data/index/
 backend/data/*.sqlite
 backend/data/*.sqlite-*
 backend/eval/reports/
+backend/eval/data/*.log
 
 # Node
 node_modules/

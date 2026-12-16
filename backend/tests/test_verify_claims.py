@@ -71,8 +71,23 @@ def test_weak_claims_alone_do_not_cover_a_need():
 
 
 def test_contradiction_rejects_even_with_high_entailment():
-    (c,) = run([claim("30 days")], {"30 days": (0.9, 0.6)})
+    (c,) = run(
+        [claim("Agencies decide within a year.")], {"Agencies decide within a year.": (0.9, 0.6)}
+    )
     assert (c.status, c.reason) == ("rejected", "source contradicts the claim")
+
+
+def test_guards_reject_what_the_nli_model_misses():
+    # Seen in the silver evaluation: NLI accepts a changed number or a new obligation.
+    texts = {
+        "Each agency shall determine within 30 days whether to comply.": (0.99, 0.0),
+        "Each agency must determine within 20 days whether to comply.": (0.99, 0.0),
+        "Each agency shall not determine within 20 days whether to comply.": (0.99, 0.0),
+    }
+    claims = run([claim(t) for t in texts], texts)
+    assert [c.status for c in claims] == ["rejected", "supported", "rejected"]
+    assert claims[0].reason == "claim states a number the quote does not (30)"
+    assert claims[2].reason == "claim adds a negation the quote does not have"
 
 
 def test_fabricated_quote_is_rejected_before_scoring():

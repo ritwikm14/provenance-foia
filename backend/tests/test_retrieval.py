@@ -43,6 +43,27 @@ def test_each_mode_returns_ranks_it_used(retriever):
     assert bm25_only.bm25_rank == 1 and bm25_only.dense_rank is None
 
 
+def test_reranker_sees_the_title_not_just_the_text(retriever):
+    # Regression: reranking on text alone could not tell near-identical agency regulations
+    # apart, because the agency's name is only in the title.
+    class SpyReranker:
+        seen: list[str] = []
+
+        def predict(self, pairs):
+            self.seen.extend(text for _, text in pairs)
+            return [float(len(text)) for _, text in pairs]
+
+    spy = SpyReranker()
+    retriever.reranker = spy
+    try:
+        retriever.search("fee waiver", k=1, rerank=True)
+    finally:
+        retriever.reranker = None
+    assert spy.seen and all(
+        text.startswith(("fees\n", "privacy\n", "deadline\n", "appeals\n")) for text in spy.seen
+    )
+
+
 def test_requires_at_least_one_retriever(retriever):
     with pytest.raises(ValueError):
         retriever.search("x", use_bm25=False, use_dense=False)
