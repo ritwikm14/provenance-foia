@@ -104,7 +104,7 @@ docker compose up --build      # first build is slow: CPU PyTorch, search index,
 # open http://localhost:3000
 ```
 
-Requests, checkpoints and the audit log persist in the `api-state` volume.
+Requests, checkpoints and the audit log persist in the `api-state` volume. If port 8000 is already taken, run the API on another port with `API_PORT=8001 docker compose up --build`.
 
 ### From source
 

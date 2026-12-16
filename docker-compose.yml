@@ -8,7 +8,7 @@ services:
   api:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"  # if 8000 is taken: API_PORT=8001 docker compose up --build
     environment:
       OLLAMA_URL: http://host.docker.internal:11434
       STATE_DIR: /app/state  # requests, checkpoints and the audit log persist here
@@ -18,7 +18,10 @@ services:
       - api-state:/app/state
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-8000}  # baked in at build time
     ports:
       - "3000:3000"
     depends_on:
